@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="UTF-8">
+<title>拾页</title>
+<link rel="stylesheet" href="popup.css">
+<header><strong>拾页</strong> / OBSIDIAN <button id="retry">重新提取</button></header>
+<label>笔记标题<input id="title" placeholder="未命名"></label>
+<section>
+<label>仓库<input id="vault" placeholder="最近打开的仓库"></label>
+<label>文件夹<input id="folder" placeholder="如 Inbox/阅读"></label>
+</section>
+<section><label for="body">Markdown 预览</label><select id="mode"><option value="article">网页正文</option><option value="selection">选中文字</option></select></section>
+<textarea id="body" spellcheck="false"></textarea>
+<p id="status" role="status">正在读取网页…</p>
+<footer><button id="copy">复制</button><button id="download">下载 .md</button><button id="save">发送到 Obsidian</button></footer>
+<script src="extract.js"></script>
+<script src="popup.js"></script>
+</html>
