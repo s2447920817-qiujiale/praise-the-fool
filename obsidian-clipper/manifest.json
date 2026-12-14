@@ -1,13 +1,15 @@
 {
   "manifest_version": 3,
   "name": "拾页 · Obsidian 剪藏",
-  "version": "1.0.0",
-  "description": "将当前网页正文或选区转成 Markdown，发送到 Obsidian 或下载到本地。",
-  "permissions": ["activeTab", "scripting", "storage"],
-  "action": {"default_popup": "popup.html", "default_title": "拾页"},
+  "version": "2.0.0",
+  "description": "提取正文、选区和高亮，编辑 Markdown，保存至 Obsidian 或导出文件。",
+  "icons": {"16":"le-16.png","32":"le-32.png","48":"le-48.png","128":"le-128.png"},
+  "action": {"default_popup":"popup.html","default_title":"拾页","default_icon":{"16":"le-16.png","32":"le-32.png","48":"le-48.png"}},
+  "permissions": ["activeTab","scripting","storage","contextMenus"],
+  "optional_host_permissions": ["http://127.0.0.1/*","https://127.0.0.1/*","https://open.feishu.cn/*"],
+  "background": {"service_worker":"menu.js"},
   "commands": {
-    "_execute_action": {
-      "suggested_key": {"default": "Ctrl+Shift+S", "mac": "Command+Shift+S"}
-    }
+    "_execute_action": {"suggested_key":{"default":"Ctrl+Shift+S","mac":"Command+Shift+S"}},
+    "highlight": {"suggested_key":{"default":"Ctrl+Shift+Y","mac":"Command+Shift+Y"},"description":"高亮所选文字"}
   }
 }

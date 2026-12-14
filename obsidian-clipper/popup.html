@@ -1,18 +1,33 @@
 <!doctype html>
 <html lang="zh-CN">
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <title>拾页</title>
 <link rel="stylesheet" href="popup.css">
-<header><strong>拾页</strong> / OBSIDIAN <button id="retry">重新提取</button></header>
-<label>笔记标题<input id="title" placeholder="未命名"></label>
-<section>
-<label>仓库<input id="vault" placeholder="最近打开的仓库"></label>
-<label>文件夹<input id="folder" placeholder="如 Inbox/阅读"></label>
-</section>
-<section><label for="body">Markdown 预览</label><select id="mode"><option value="article">网页正文</option><option value="selection">选中文字</option></select></section>
-<textarea id="body" spellcheck="false"></textarea>
+<header><img src="le-32.png" width="26" alt="乐"><strong>拾页</strong><span id="site">OBSIDIAN</span><button id="retry">重新提取</button><button id="scroll">滚动全文</button></header>
+<input id="title" aria-label="笔记标题" placeholder="笔记标题">
+<section><label>仓库<input id="vault" placeholder="最近打开的仓库"></label><label>文件夹<input id="folder" placeholder="如 Inbox/阅读"></label></section>
+<section><input id="tags" placeholder="标签，用空格或逗号分隔" aria-label="标签"><select id="reading" aria-label="阅读进度"><option value="">阅读状态</option><option>待读</option><option>在读</option><option>已读</option></select></section>
+<div id="recent"></div>
+<section><select id="mode" aria-label="内容来源"><option value="article">网页正文</option><option value="selection">选中文字</option><option value="quotes">本页高亮</option></select><button id="add">高亮选区</button><button id="insert">插入高亮</button><button id="clear">清空高亮</button></section>
+<textarea id="body" aria-label="Markdown 正文" spellcheck="false"></textarea>
+<details><summary>归档与保存设置</summary>
+<section><label><input type="checkbox" id="meta" checked> 笔记属性</label><label><input type="checkbox" id="bundle"> 每篇独立文件夹</label></section>
+<section><label>作者<input id="author"></label><label>发布日期<input id="published"></label></section>
+<label>自定义文件名<input id="filename" placeholder="默认与笔记标题一致"></label>
+<label>网站标签规则，每行一条<textarea id="rules" placeholder="mp.weixin.qq.com 阅读 公众号"></textarea></label>
+<label>排除标签<input id="blocked" placeholder="用空格或逗号分隔"></label>
+<section><label>保存方式<select id="target"><option value="uri">Obsidian URI</option><option value="rest">本地 REST API</option><option value="wiki">飞书知识库</option></select></label></section>
+<div id="restBox" hidden>
+本地接口使用正在运行的仓库，忽略上方仓库名。密钥只保存在本次浏览器会话。
+<section><select id="endpoint"><option>http://127.0.0.1:27123</option><option>https://127.0.0.1:27124</option></select><input type="password" id="apiKey" placeholder="API Key" autocomplete="off"></section>
+<label><input id="images" type="checkbox"> 下载公开图片（最多 30 张，失败保留原链接）</label>
+</div>
+<div id="wikiBox" hidden>
+会按纯文本创建飞书文档并上传当前笔记。令牌只保存在本次浏览器会话。
+<input id="space" placeholder="知识空间 ID"><input id="parent" placeholder="父节点 token，可留空"><input id="token" type="password" placeholder="user_access_token" autocomplete="off">
+</div>
+</details>
 <p id="status" role="status">正在读取网页…</p>
 <footer><button id="copy">复制</button><button id="download">下载 .md</button><button id="save">发送到 Obsidian</button></footer>
-<script src="extract.js"></script>
-<script src="popup.js"></script>
+<script src="marks.js"></script><script src="extract.js"></script><script src="destinations.js"></script><script src="popup.js"></script>
 </html>

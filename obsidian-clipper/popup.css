@@ -14,3 +14,24 @@ button:hover { filter:brightness(.94) }
 #save { background:#6345bb; color:white; border-color:transparent; flex:1 }
 p { min-height:19px; margin:8px 0 12px; color:#6b6081; overflow-wrap:anywhere }
 button:disabled { opacity:.5; cursor:default }
+body { width:440px; padding:15px; max-height:590px; overflow:auto }
+header { margin-bottom:6px }
+#site { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; max-width:110px }
+#title { font-weight:650; font-size:15px }
+section { margin:7px 0 }
+section button, #scroll, #recent button { padding:5px 8px; font-size:12px; white-space:nowrap }
+#recent button { margin:4px 5px 0 0; color:#755acc }
+#mode { margin-right:auto }
+#body { height:168px; margin:0 }
+#rules { height:62px }
+summary { cursor:pointer; font-weight:600; padding:4px 0 }
+details label { margin:4px 0 }
+input[type=checkbox] { width:auto; accent-color:#6345bb }
+#target { margin-left:12px }
+footer { position:sticky; bottom:0; background:inherit; padding:6px 0 }
+#status { margin:3px 0 }
+@media(prefers-color-scheme:dark) {
+ body { color-scheme:dark; background:#19191e; color:#efedf5 }
+ header,strong,label,p,#recent button { color:#ccc1f2 }
+ input,textarea,button,select { background:#26262f; border-color:#41414d }
+}
