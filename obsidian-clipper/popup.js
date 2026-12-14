@@ -31,6 +31,35 @@ function inlineAssets(text){
   for(const asset of page?.assets||[]) text=text.replaceAll(']('+asset.id+')',']('+asset.data+')')
   return text
 }
+function displayVideo(index=0){
+  const track=page.tracks?.[index]
+  el('videoInfo').hidden=!page.video
+  el('trackBar').hidden=!track
+  if(!page.video)return
+  el('videoInfo').textContent=page.counterText+' · P'+page.video.part
+  if(!track)return
+  page.trackIndex=index
+  page.article=page.videoBase+track.block
+  page.captionCount=track.count
+  Object.assign(page.video,{subtitle:track.source,subtitle_end:track.last,subtitle_count:track.count,subtitle_warning:track.notes.join('，')})
+  el('tracks').replaceChildren(...page.tracks.map((t,i)=>new Option(t.source+' · '+t.count+' 条',String(i))))
+  el('tracks').value=String(index)
+  el('tracks').disabled=page.tracks.length===1
+  el('range').textContent=track.range
+  el('range').title=track.details
+  el('range').classList.toggle('gap',!!track.notes.length)
+}
+el('tracks').onchange=()=>{
+  const index=Number(value('tracks'))
+  if(drafts.article!==undefined&&!confirm('切换字幕会替换已编辑的视频正文，继续吗？')){
+    el('tracks').value=String(page.trackIndex)
+    return
+  }
+  delete drafts.article
+  displayVideo(index)
+  el('mode').value='article'
+  preview()
+}
 function preview(){
   const key=value('mode')
   el('body').value=drafts[key]??page[key]??''
@@ -42,6 +71,8 @@ function preview(){
     button.onclick=async()=>{await refreshQuotes('remove',q);preview()}
     return button
   }))
+  const chosen=page.tracks?.[page.trackIndex]
+  if(chosen?.notes.length&&key==='article')return say('请核对：'+chosen.notes.join('，')+'。可能是静音或字幕缺失。')
   if(page.warnings?.length)return say(page.warnings.join(' · '))
   say(value('body')?'已提取 '+value('body').length+' 字符 · 本页高亮 '+quotes.length+' 条':'暂无内容，可选择文字或滚动提取。')
 }
@@ -53,7 +84,7 @@ async function refreshQuotes(action,text){
 }
 async function loadPage(scroll=false) {
   if(Object.keys(drafts).length && !confirm('重新提取会替换已编辑的正文，是否继续？')) return
-  for(const id of ['retry','scroll','mode','body','save','copy','download','add','insert','clear']) el(id).disabled=true
+  for(const id of ['retry','scroll','mode','tracks','body','save','copy','download','add','insert','clear']) el(id).disabled=true
   say(scroll?'正在滚动提取，请保持弹窗打开…':'正在读取网页…')
   let timer
   try{
@@ -84,8 +115,8 @@ async function loadPage(scroll=false) {
       el('tags').value=tags().join(' ')
     }
     el('site').textContent=page.site
-    el('videoInfo').hidden=!page.video
-    el('videoInfo').textContent=page.video?page.counterText+' · P'+page.video.part+' · 字幕 '+(page.captionCount?page.captionCount+' 条':'未获取'):''
+    displayVideo()
+    el('scroll').hidden=!!page.video
     el('filename').placeholder=note().file.split('/').pop()
     el('mode').querySelector('[value=selection]').disabled=!page.selection
     el('mode').value=!scroll&&page.selection&&!page.video?'selection':'article'
@@ -94,6 +125,7 @@ async function loadPage(scroll=false) {
   } catch(e){say('提取失败：'+e.message)}
   finally{
     clearTimeout(timer)
+    el('tracks').disabled=!(page?.tracks?.length>1)
     for(const id of ['retry','scroll','body','save','copy','download']) el(id).disabled=false
     for(const id of ['mode','add','insert','clear']) el(id).disabled=!page
   }
@@ -157,7 +189,7 @@ for(const k of ['vault','folder','meta','bundle']){
 }
 el('options').onclick=()=>chrome.runtime.openOptionsPage()
 el('debug').onclick=async()=>{
-  const info={version:chrome.runtime.getManifest().version,site:page?.site,chars:page?.article.length,images:page?.assets.length,mode:value('mode'),target:value('target'),warnings:page?.warnings}
+  const info={version:chrome.runtime.getManifest().version,site:page?.site,chars:page?.article.length,images:page?.assets.length,mode:value('mode'),target:value('target'),warnings:page?.warnings,subtitleChecks:page?.checks,tracks:page?.tracks?.map(({source,count,range,trust,notes})=>({source,count,range,trust,notes}))}
   await navigator.clipboard.writeText(JSON.stringify(info,null,2))
   say('诊断已复制，不含正文、网址和密钥。')
 }
@@ -183,6 +215,8 @@ function offerOpen(file){
 for (const action of ['copy','download','save']) {
   el(action).onclick = async () => {
     if (!value('body')) return say('请先提取或填写正文。')
+    const currentTrack=page?.tracks?.[page.trackIndex]
+    if(action==='save'&&value('mode')==='article'&&currentTrack?.notes.length&&!confirm(currentTrack.notes.join('，')+'。可能是静音或字幕缺失。仍要保存吗？'))return
     const {file,content:raw}=note()
     const content=action==='save'&&value('target')!=='uri'?raw:inlineAssets(raw)
     el(action).disabled=true

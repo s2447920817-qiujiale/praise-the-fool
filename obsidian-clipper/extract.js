@@ -157,53 +157,160 @@ async function extractPage(scroll = false) {
       const n=Math.max(0,Math.floor(t||0))
       return [Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(v=>String(v).padStart(2,'0')).join(':')
     }
-    let captions='',source='',trackCount=0,playerOK=false
-    const tried=new Set()
-    async function tryTracks(tracks){
-      const rank=t=>({'zh-CN':0,'zh-Hans':0,'zh-TW':1,'zh-Hant':1,'ai-zh':2}[t.lan]??(/^zh/.test(t.lan)?1:3))
-      for(const t of [...(tracks||[])].sort((a,b)=>rank(a)-rank(b))){
-        if(captions||Date.now()>=deadline)break
-        if(!t.subtitle_url||tried.has(t.subtitle_url))continue
-        if(t.cid&&Number(t.cid)!==cid)continue
-        tried.add(t.subtitle_url)
+    const duration=[pageInfo?.duration,info?.pages?.length===1?info.duration:null,pick('video')?.duration]
+      .map(Number).find(n=>Number.isFinite(n)&&n>0)||0
+    const tracks=[],files=new Map(),checks={foreign:0,overrun:0,failures:0}
+    const direct=String(info?.aid)+String(cid)
+    const languageRank=t=>/^zh(-|$)|^ai-zh/i.test(t.lan)||/中文|汉语/.test(t.lan_doc)?0:1
+    function assess(body,label,lan,trust,ai){
+      if(!Array.isArray(body))return
+      const rows=[],unique=new Set()
+      for(const row of body){
+        if(typeof row?.content!=='string'||!row.content.trim()||row.from==null)continue
+        const start=Number(row.from),end=Number(row.to??row.from)
+        if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end<start)continue
+        const text=row.content.trim()
+        const key=start+':'+text
+        if(unique.has(key))continue
+        unique.add(key)
+        rows.push({start,end,text})
+      }
+      if(!rows.length)return
+      rows.sort((x,y)=>x.start-y.start)
+      let last=0,gap=0,from=0,covered=0
+      const first=rows[0].start
+      for(const r of rows){
+        if(last>0&&r.start-last>gap){gap=r.start-last;from=last}
+        covered+=Math.max(0,r.end-Math.max(last,r.start))
+        last=Math.max(last,r.end)
+      }
+      if(duration&&last>duration+Math.max(3,Math.min(10,duration*.01))){checks.overrun++;return}
+      const tolerance=Math.min(45,Math.max(5,duration*.045))
+      const notes=[]
+      if(!duration)notes.push('时长未知')
+      if(duration&&duration-last>tolerance)notes.push('末尾 '+clock(duration-last)+' 无字幕')
+      if(duration&&first>tolerance)notes.push('开头 '+clock(first)+' 无字幕')
+      if(gap>Math.max(18,Math.min(60,duration*.08)))notes.push(clock(from)+' 起有 '+clock(gap)+' 空档')
+      const chinese=languageRank({lan,lan_doc:label})===0
+      const text=rows.map(r=>clock(r.start)+'　'+r.text).join('\n\n')
+      const duplicate=tracks.find(t=>t.text===text)
+      if(duplicate&&duplicate.trust>=trust)return
+      if(duplicate)tracks.splice(tracks.indexOf(duplicate),1)
+      const span=duration?Math.max(0,(last-first-gap)/duration):0
+      const coverage=duration?Math.min(1,covered/duration):0
+      const score=(chinese?100:0)+(duration&&!notes.length?32:0)+Math.min(1,span)*50+coverage*12+trust*4+(ai?0:5)+Math.min(1,rows.length/50)
+      const source=(label||lan||'平台字幕')+(ai&&!/AI|自动|智能/i.test(label)?'（AI）':'')
+      const range=clock(last)+' / '+(duration?clock(duration):'时长未知')
+      tracks.push({text,source,range,count:rows.length,last,first,trust,score,ai,notes,lan})
+    }
+    // Read length-delimited fields from the player's subtitle directory only.
+    function bytesFields(buf,field){
+      let offset=0
+      const found=[]
+      function integer(){
+        let n=0
+        for(let k=0;k<10&&offset<buf.length;k++){
+          const b=buf[offset++]
+          n+=(b&127)*2**(k*7)
+          if(b<128)return n
+        }
+        throw Error('invalid varint')
+      }
+      while(offset<buf.length){
+        const tag=integer(),wire=tag%8
+        if(!tag)throw Error('invalid tag')
+        if(wire===0)integer()
+        else if(wire===1)offset+=8
+        else if(wire===5)offset+=4
+        else if(wire===2){
+          const size=integer()
+          if(size>buf.length-offset)throw Error('invalid field')
+          if(Math.floor(tag/8)===field)found.push(buf.subarray(offset,offset+size))
+          offset+=size
+        }else throw Error('unsupported wire')
+      }
+      return found
+    }
+    async function directory(){
+      const q=new URLSearchParams({oid:cid,pid:info.aid,type:1,context_ext:'{"video_type":1}',cur_production_type:0,playlist_switch:0})
+      const r=await fetch('https://api.bilibili.com/x/v2/subtitle/web/view?'+q,{credentials:'include',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(4500)})
+      if(!r.ok)return []
+      const buf=new Uint8Array(await r.arrayBuffer())
+      if(buf.length>2000000||buf[0]!==10)return []
+      const decoder=new TextDecoder()
+      return bytesFields(buf,1).flatMap(data=>bytesFields(data,3)).map(track=>{
+        const get=k=>decoder.decode(bytesFields(track,k)[0]||new Uint8Array())
+        return {lan:get(3),lan_doc:get(4),subtitle_url:get(5)}
+      })
+    }
+    function offer(items,trust){
+      if(!Array.isArray(items))return
+      for(const t of items){
+        if(!t?.subtitle_url)continue
         try{
-          const address=new URL(t.subtitle_url,'https://www.bilibili.com/')
-          if(!/(^|\.)(hdslb\.com|bilibili\.com|bilivideo\.com|biliapi\.net)$/.test(address.hostname))continue
-          if(address.searchParams.has('cid')&&Number(address.searchParams.get('cid'))!==cid)continue
-          address.protocol='https:'
-          trackCount++
-          const result=await json(address.href)
-          const rows=result.body?.filter(row=>typeof row.content==='string'&&row.content.trim())
-          if(!rows?.length)continue
-          captions=rows.map(row=>clock(row.from)+'　'+row.content.trim()).join('\n\n')
-          source=t.lan_doc||t.lan||'平台字幕'
-        }catch{}
+          const a=new URL(t.subtitle_url,'https://www.bilibili.com/')
+          if(!/^https?:$/.test(a.protocol)||!/(^|\.)(hdslb\.com|bilibili\.com|bilivideo\.com|biliapi\.net)$/.test(a.hostname))continue
+          const ids=a.pathname.match(/\/ai_subtitle\/prod\/(\d+)[0-9a-f]{32}(?:\.json)?$/i)
+          const foreign=(t.cid&&Number(t.cid)!==cid)||(ids&&ids[1]!==direct)||
+            ['cid','oid','aid'].some(k=>a.searchParams.has(k)&&Number(a.searchParams.get(k))!==Number(k==='aid'?info.aid:cid))
+          if(foreign){checks.foreign++;continue}
+          a.protocol='https:'
+          const key=a.origin+a.pathname+(ids?'':a.search)
+          const previous=files.get(key)
+          const confidence=ids?4:trust
+          if(!previous||confidence>previous.trust)files.set(key,{...t,href:a.href,trust:confidence})
+        }catch{checks.failures++}
       }
     }
     if(cid&&info?.aid){
-      for(const path of ['player/v2','player/wbi/v2']){
-        if(captions)break
-        try{
-          const data=await api(path,{aid:info.aid,bvid:info.bvid,cid})
-          if(Number(data.cid)!==cid||(data.aid&&Number(data.aid)!==Number(info.aid)))continue
-          playerOK=true
-          await tryTracks(data.subtitle?.subtitles)
-        }catch{}
+      const args={aid:info.aid,bvid:info.bvid,cid}
+      const loadPlayer=async path=>{
+        const data=await api(path,args)
+        if(Number(data.cid)!==cid||(data.aid&&Number(data.aid)!==Number(info.aid))||(data.bvid&&data.bvid!==info.bvid)){checks.foreign++;return}
+        offer(data.subtitle?.subtitles,1)
       }
-      if(!captions&&Number(info.cid)===cid)await tryTracks(info.subtitle?.list)
+      const loadDirectory=async()=>offer(await directory(),3)
+      const loadList=async()=>{
+        const data=await api('v2/dm/view',{aid:info.aid,oid:cid,type:1})
+        if(data.cid&&Number(data.cid)!==cid){checks.foreign++;return}
+        offer(data.subtitle?.subtitles,2)
+      }
+      if(Number(info.cid)===cid)offer(info.subtitle?.list,1)
+      await Promise.allSettled([loadDirectory(),loadPlayer('player/v2'),loadList()])
+      const fetchTracks=async()=>{
+        const todo=[...files.values()].sort((a,b)=>languageRank(a)-languageRank(b)||b.trust-a.trust).slice(0,6)
+        await Promise.all(todo.map(async t=>{
+          try{
+            const result=await json(t.href)
+            if((result.cid&&Number(result.cid)!==cid)||(result.aid&&Number(result.aid)!==Number(info.aid))){checks.foreign++;return}
+            assess(result.body,t.lan_doc||t.lan,t.lan,t.trust,/^ai-|自动|智能|AI/i.test(t.lan+' '+t.lan_doc)||Number(t.ai_type)>0||t.href.includes('/ai_subtitle/'))
+          }catch{checks.failures++}
+        }))
+      }
+      await fetchTracks()
+      if(!tracks.some(t=>!t.notes.length&&languageRank({lan:t.lan,lan_doc:t.source})===0)&&deadline-Date.now()>900){
+        files.clear()
+        await Promise.allSettled([loadPlayer('player/wbi/v2'),loadDirectory()])
+        await fetchTracks()
+      }
     }
-    if(!captions){
-      const track=Array.from(pick('video')?.textTracks||[]).find(t=>['subtitles','captions'].includes(t.kind)&&t.cues?.length)
-      if(track){
-        captions=Array.from(track.cues,c=>clock(c.startTime)+'　'+c.text).join('\n\n')
-        source='播放器字幕轨'
-      }else{
-        captions=Array.from(document.querySelectorAll('.bpx-player-subtitle-panel-text,.subtitle-item-text,.bpx-player-subtitle-panel .subtitle-item .text'),n=>n.textContent.trim()).filter(Boolean).join('\n\n')
-        if(captions)source='页面已加载部分'
-      }
+    for(const t of Array.from(pick('video')?.textTracks||[])){
+      if(!['subtitles','captions'].includes(t.kind)||!t.cues?.length)continue
+      assess(Array.from(t.cues,c=>({from:c.startTime,to:c.endTime,content:c.text})),t.label||'播放器字幕轨',t.language,0,false)
     }
     if(location.href!==url)return {error:'视频或分 P 已切换，请重新提取。'}
-    if(!captions)warnings.add(trackCount?'字幕文件读取失败，请展开字幕列表后重试':playerOK?'当前分 P 没有可读取的字幕，请检查登录和字幕列表':'字幕接口未返回可用数据，请稍后重试')
+    tracks.sort((a,b)=>b.score-a.score)
+    if(!tracks.length){
+      const lines=Array.from(document.querySelectorAll('.bpx-player-subtitle-panel-text,.subtitle-item-text,.bpx-player-subtitle-panel .subtitle-item .text'),n=>n.textContent.trim()).filter(Boolean)
+      if(lines.length)tracks.push({text:lines.join('\n\n'),source:'仅页面可见字幕',count:lines.length,range:'无完整时间轴',notes:['仅页面片段，无法确认完整性'],trust:0})
+    }
+    if(!tracks.length)warnings.add(checks.foreign||checks.overrun?'已排除不匹配字幕，未找到可靠轨道':'未获取可用字幕，请确认登录或展开字幕列表后重试')
+    for(const t of tracks){
+      t.details='末句结束 / 分 P 时长：'+t.range+' · '+t.count+' 条'
+      t.block='## 视频字幕 · '+t.source+'\n\n'+t.details+'\n\n'+(t.notes.length?'> 提醒：'+t.notes.join('，')+'，可能是静音或字幕缺失。\n\n':'')+t.text
+      delete t.text
+    }
+    const best=tracks[0]
     const title=info?.title||label('h1')||document.title
     const description=info?.desc||label('#v_desc,.video-desc-container')||meta('description')
     const author=info?.owner?.name||label('.up-name')
@@ -216,10 +323,10 @@ async function extractPage(scroll = false) {
       '| '+fields.map(f=>f[2]).join(' | ')+' |\n|'+fields.map(()=> ' ---: ').join('|')+'|\n| '+values.join(' | ')+' |',
       fallback.length?'页面读数：'+fallback.join('、'):'',
       description?'## 视频简介\n\n'+description:'',
-      captions?'## 视频字幕 · '+source+'\n\n'+captions:''
+      best?.block
     ].filter(Boolean).join('\n\n')
     return {site,url,sourceUrl:cleanUrl,title,author,published,description,selection,article,keywords:[...document.querySelectorAll('.tag-link')].map(n=>n.textContent.trim()).filter(Boolean),assets:[],warnings:[...warnings],stats,
-      video:{bvid:info?.bvid||idQuery.bvid,cid,part,captured_at:capturedAt.toISOString(),subtitle:source||'未获取',page_counts:fallback},counterText:fields.map((f,i)=>f[2]+' '+values[i]).join(' · '),captionCount:captions?captions.split('\n\n').length:0}
+      video:{bvid:info?.bvid||idQuery.bvid,cid,part,captured_at:capturedAt.toISOString(),subtitle:best?.source||'未获取',duration_seconds:duration,subtitle_end:best?.last,page_counts:fallback},counterText:fields.map((f,i)=>f[2]+' '+values[i]).join(' · '),captionCount:best?.count||0,tracks,checks,videoBase:best?article.slice(0,-best.block.length):article}
   }
   const answer=site==='知乎'&&location.pathname.match(/\/answer\/(\d+)/)?.[1]
   let answerNode

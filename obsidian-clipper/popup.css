@@ -46,3 +46,10 @@ footer button{padding:9px 14px}
 
 #videoInfo{font:12px/1.7 system-ui;color:var(--accent);background:var(--tint);border-radius:9px;padding:6px 10px;margin:4px 0;font-variant-numeric:tabular-nums}
 body:has(#videoInfo:not([hidden])) #body{height:122px}
+
+#trackBar[hidden],button[hidden]{display:none}
+#trackBar{justify-content:space-between;margin:6px 0}
+#tracks{padding:4px 6px;font-size:12px;max-width:187px;opacity:1}
+#range{color:var(--accent);font-size:12px;font-variant-numeric:tabular-nums}
+#range.gap{color:#bd6400}
+body:has(#trackBar:not([hidden])) #body{height:108px}
