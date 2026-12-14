@@ -22,6 +22,46 @@ await check('按选区剪藏','https://example.org','<article><b>重点</b>和<a
 await check('小红书图集','https://www.xiaohongshu.com/explore/id','<div class="note-content">目标正文</div><div class="swiper-slide"><img src="https://example.org/a.png"></div><aside><div class="swiper-slide"><img src="https://example.org/other.png"></div></aside>','目标正文\\n\\n![](https://example.org/a.png)')
 await check('推荐卡片在正文前','https://example.org','<aside><article>推荐卡片</article></aside><main><article>目标长文</article></main>','目标长文')
 await check('微信正文','https://mp.weixin.qq.com/s/abc','<div id="js_content">目标正文</div><div>留言</div>','目标正文')
+async function checkVideo(){
+ const location=new URL('https://www.bilibili.com/video/BVexample123/?p=2')
+ let mode='normal'
+ const fetch=async address=>{
+   if(mode==='offline')throw Error('offline')
+   const link=new URL(address)
+   const ok=data=>Response.json({code:0,data})
+   if(link.pathname==='/x/web-interface/view')return ok({
+     aid:123,bvid:'BVexample123',cid:111,title:'示例',pages:[{page:1,cid:111},{page:2,cid:222,part:'第二部分'}],
+     stat:{view:10002,danmaku:0,like:12,coin:3,favorite:4,share:5,reply:6},
+     subtitle:{list:[{subtitle_url:'https://i.example.hdslb.com/first'}]}
+   })
+   if(link.hostname==='api.bilibili.com'){
+     if(link.searchParams.get('cid')!=='222')throw Error('wrong cid')
+     return ok({cid:mode==='wrong'?111:222,aid:123,subtitle:{subtitles:mode==='none'?[]:[
+       {lan:'en',subtitle_url:'https://i.example.hdslb.com/en'},
+       {lan:'zh-CN',subtitle_url:'//i.example.hdslb.com/second'}
+     ]}})
+   }
+   return Response.json({body:[{from:62,content:link.pathname==='/second'?'测试字幕':'错误字幕'}]})
+ }
+"""+source+"""
+ document.body.innerHTML='<h1>示例</h1><span class="video-like-info">1.2万</span>'
+ const verify=(title,pass)=>results.push([title,true,pass,pass?'通过':'差异'])
+ const v=await extractPage()
+ verify('七项计数和零弹幕',JSON.stringify(v.stats)===JSON.stringify({views:10002,danmaku:0,likes:12,coins:3,collects:4,shares:5,comments:6}))
+ verify('采集时间与正文快照',!!Date.parse(v.video.captured_at)&&v.article.includes('| 10002 | 0 | 12 | 3 | 4 | 5 | 6 |'))
+ verify('第二分 P 暂停嵌入',v.article.includes('p=2&autoplay=0&cid=222'))
+ verify('中文字幕与时间码',v.article.includes('00:01:02　测试字幕')&&v.captionCount===1)
+ mode='wrong'
+ const wrong=await extractPage()
+ verify('拒绝错误分 P 字幕',wrong.captionCount===0)
+ mode='none'
+ const none=await extractPage()
+ verify('无字幕仍保留统计',none.captionCount===0&&none.stats.likes===12&&none.warnings.length>0)
+ mode='offline'
+ const offline=await extractPage()
+ verify('缺失不写零，页面约数标明',offline.stats.likes===12000&&offline.counterText.includes('约 12000')&&!('comments' in offline.stats))
+}
+await checkVideo()
 document.body.textContent=JSON.stringify(results)
 })()
 </script>"""
@@ -32,4 +72,4 @@ with tempfile.TemporaryDirectory() as tmp:
  import json,html
  cases=json.loads(html.unescape(out.split('<body>')[-1].split('</body>')[0]))
  for name,expected,actual,status in cases: print(name,status)
- assert len(cases)==8 and all(row[-1]=='通过' for row in cases)
+ assert len(cases)==15 and all(row[-1]=='通过' for row in cases)

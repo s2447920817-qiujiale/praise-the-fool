@@ -17,14 +17,14 @@ function note(){
   const format=text=>clipped(text.replace(/\{\{(title|author|date|site)\}\}/g,(_,key)=>values[key]||''))
   const name=clipped(value('filename'))||format(value('template')||'{{title}}')||'未命名'
   const file=[...value('folder').split('/').map(format).filter(Boolean),...(el('bundle').checked?[format(value('subdir'))||name]:[]),name].join('/')
-  const attrs={title,source:page?.url,author:value('author'),published:value('published'),modified:page?.modified,description:page?.description,created:date.toISOString(),tags:tags(),status:value('reading'),...page?.stats}
+  const attrs={title,source:page?.sourceUrl||page?.url,author:value('author'),published:value('published'),modified:page?.modified,description:page?.description,created:date.toISOString(),tags:tags(),status:value('reading'),...page?.stats,...page?.video}
   for(const line of value('fields').split('\n')){
     const match=line.match(/^([\p{L}\p{N}_-]+)\s*[:：]\s*(.+)$/u)
     if(match&&!(match[1] in attrs))attrs[match[1]]=match[2].trim()
   }
   const yaml=Object.entries(attrs).filter(([,v])=>typeof v==='number'||v?.length).map(([k,v])=>k+': '+JSON.stringify(v)).join('\n')
   const head=el('meta').checked?'---\n'+yaml+'\n---\n\n':''
-  const content=head+'# '+title+'\n\n'+value('body')+'\n'+(!head&&page?'\n来源：<'+page.url+'>\n':'')
+  const content=head+'# '+title+'\n\n'+value('body')+'\n'+(!head&&page?'\n来源：<'+(page.sourceUrl||page.url)+'>\n':'')
   return {file,content}
 }
 function inlineAssets(text){
@@ -53,12 +53,13 @@ async function refreshQuotes(action,text){
 }
 async function loadPage(scroll=false) {
   if(Object.keys(drafts).length && !confirm('重新提取会替换已编辑的正文，是否继续？')) return
-  for(const id of ['retry','scroll','mode','body','save','add','insert','clear']) el(id).disabled=true
+  for(const id of ['retry','scroll','mode','body','save','copy','download','add','insert','clear']) el(id).disabled=true
   say(scroll?'正在滚动提取，请保持弹窗打开…':'正在读取网页…')
   let timer
   try{
     const [tab]=await chrome.tabs.query({active:true,currentWindow:true})
     if(!/^https?:/.test(tab?.url||'')) throw Error('请在普通网页使用，浏览器内部页不支持剪藏。')
+    if(tab.url.includes('bilibili.com/video/'))say('正在读取 B 站数据与当前分 P 字幕…')
     const [{result}]=await Promise.race([
       chrome.scripting.executeScript({target:{tabId:tab.id},func:extractPage,args:[scroll]}),
       new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('提取超时，请重试。')),20000)})
@@ -83,15 +84,17 @@ async function loadPage(scroll=false) {
       el('tags').value=tags().join(' ')
     }
     el('site').textContent=page.site
+    el('videoInfo').hidden=!page.video
+    el('videoInfo').textContent=page.video?page.counterText+' · P'+page.video.part+' · 字幕 '+(page.captionCount?page.captionCount+' 条':'未获取'):''
     el('filename').placeholder=note().file.split('/').pop()
     el('mode').querySelector('[value=selection]').disabled=!page.selection
-    el('mode').value=!scroll&&page.selection?'selection':'article'
+    el('mode').value=!scroll&&page.selection&&!page.video?'selection':'article'
     await refreshQuotes('read')
     preview()
   } catch(e){say('提取失败：'+e.message)}
   finally{
     clearTimeout(timer)
-    for(const id of ['retry','scroll','body','save']) el(id).disabled=false
+    for(const id of ['retry','scroll','body','save','copy','download']) el(id).disabled=false
     for(const id of ['mode','add','insert','clear']) el(id).disabled=!page
   }
 }
