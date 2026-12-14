@@ -1,16 +1,17 @@
-async function updateMarks(tabId, action, expectedURL) {
+async function updateMarks(tabId, action, expectedURL, removeText) {
   const run = async (func,...args) => (await chrome.scripting.executeScript({target:{tabId},func,args}))[0].result
   const {url,selected} = await run(() => ({url:location.href,selected:getSelection().toString().trim()}))
   if (expectedURL && expectedURL !== url) throw Error('网页已切换，请重新提取。')
   const key = 'marks:' + url
   const items = action === 'clear' ? [] : (await chrome.storage.local.get(key))[key] || []
+  if(action==="remove"){ const i=items.indexOf(removeText); if(i>=0){items.splice(i,1);await chrome.storage.local.set({[key]:items})} }
   if (action === 'add') {
     if (!selected) throw Error('请先在网页选中文字。')
     if (!items.includes(selected)) items.push(selected)
     await chrome.storage.local.set({[key]:items})
   }
   if (action === 'clear') await chrome.storage.local.remove(key)
-  if (items.length || action === 'clear') await run((quotes,source) => {
+  if (items.length || action === 'clear' || action === 'remove') await run((quotes,source) => {
     if (source !== location.href || !CSS.highlights) return
     const name='shiye-quotes'
     CSS.highlights.delete(name)

@@ -1,0 +1,43 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<title>拾页 · 设置</title><link rel="stylesheet" href="popup.css">
+<body class="settings">
+<header><img src="le-48.png" width="36" alt="乐"><strong>拾页</strong><span>设置　/　3.0</span></header>
+<main>
+<h2>保存位置</h2>
+<section><select id="profiles" aria-label="已有配置"></select><button id="new">新增</button><button id="delete">删除</button></section>
+<label>配置名称<input id="name" placeholder="例如 工作资料"></label>
+<section><label>仓库名称<input id="vault" placeholder="最近打开的仓库"></label><label>文件夹<input id="folder" placeholder="Inbox/{{date}}"></label></section>
+<label>保存方式<select id="target"><option value="uri">Obsidian URI</option><option value="rest">本地 REST API</option><option value="wiki">飞书知识库</option></select></label>
+<div id="restBox" hidden>
+<label>接口地址<select id="endpoint"><option>http://127.0.0.1:27123</option><option>https://127.0.0.1:27124</option></select></label>
+<label>API Key · 仅本次会话<input type="password" autocomplete="off" id="apiKey"></label>
+<section><button id="ping">测试连接</button><label><input type="checkbox" id="images"> 下载图片到本地</label></section>
+<label>附件子目录<input id="assets" placeholder="assets"></label>
+<small>写入接口当前打开的仓库，不使用仓库名称选择目标。</small>
+</div>
+<div id="wikiBox" hidden>
+<label>飞书应用 ID<input id="appId" placeholder="cli_…"></label>
+<label>应用密钥 · 仅本次会话<input type="password" id="secret" autocomplete="off"></label>
+<label>应用后台需配置的回调地址<input id="callback" readonly></label>
+<section><button id="login">登录飞书</button><button id="logout">清除授权</button></section>
+<label>或手动填写用户令牌 · 仅本次会话<input type="password" id="token" autocomplete="off"></label>
+<section><button id="spaces">获取知识空间</button><select id="list" aria-label="知识空间"><option value="">选择空间</option></select></section>
+<section><label>空间 ID<input id="space"></label><label>父节点 token（可空）<input id="parent"></label></section>
+<section><input id="wikiUrl" placeholder="粘贴飞书知识库节点链接"><button id="locate">定位节点</button></section>
+<small>登录前先保存配置。仅在点击发送并确认后上传内容。自动续期需飞书应用授权 offline_access。</small>
+</div>
+<h2>笔记与附件</h2>
+<label>文件名模板<input id="template" placeholder="{{title}}"></label>
+<label><input type="checkbox" id="bundle"> 每篇独立文件夹</label>
+<label>子文件夹模板<input id="subdir" placeholder="{{date}} · {{title}}"></label>
+<small>支持 {{title}} 标题、{{date}} 本地日期、{{site}} 站点、{{author}} 作者</small>
+<label><input id="meta" type="checkbox" checked> 生成笔记属性</label>
+<label>固定属性，每行一项<textarea id="fields" placeholder="类型: 网页剪藏"></textarea></label>
+<label>网站标签规则，每行一个域名和对应标签<textarea id="rules" placeholder="mp.weixin.qq.com 阅读 公众号"></textarea></label>
+<label>排除标签<input id="blocked" placeholder="空格或逗号分隔"></label>
+<h2>划词和高亮</h2>
+<small>在弹窗开启「本站划词」后，刷新该站仍可恢复标记。选中文字后点「高亮」，按住 Alt 点击高亮可移除。只对你单独允许的站点生效。</small>
+<div id="sites"></div>
+</main>
+<footer><span id="status" role="status">保存后重新打开剪藏弹窗生效</span><button id="save">保存并使用</button></footer>
+<script src="shared.js"></script><script src="options.js"></script></body></html>

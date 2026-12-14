@@ -20,3 +20,8 @@ chrome.contextMenus.onClicked.addListener((info,tab) => {
 chrome.commands.onCommand.addListener((command,tab) => {
   if (command === 'highlight') mark(tab)
 })
+chrome.runtime.onMessage.addListener((msg,sender,respond)=>{
+  if(msg.kind!=='shiye'||!sender.tab?.id||!['read','add','remove'].includes(msg.action))return
+  updateMarks(sender.tab.id,msg.action,sender.url,msg.quote).then(()=>respond(true),()=>respond(false))
+  return true
+})

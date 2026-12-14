@@ -1,37 +1,45 @@
-* { box-sizing:border-box }
-body { width:400px; margin:0; padding:18px; font:13px/1.5 system-ui; background:#faf9f6; color:#393448 }
-header, section, footer { display:flex; gap:9px; align-items:center }
-header { color:#756e89; letter-spacing:1px; font-size:11px; margin-bottom:12px }
-strong { font-size:21px; color:#50369b }
-button, select, input, textarea { font:inherit; color:inherit; border:1px solid #ddd9e6; border-radius:8px; background:white; padding:8px; outline-color:#7756cf }
-input, textarea { width:100%; margin-top:4px }
-label { display:block; flex:1; min-width:0; color:#615a70 }
-section { margin:12px 0 5px }
-textarea { height:208px; resize:vertical; line-height:1.65 }
-select, #retry { margin-left:auto; padding:4px 8px; letter-spacing:0 }
-button { cursor:pointer; padding:9px 13px }
-button:hover { filter:brightness(.94) }
-#save { background:#6345bb; color:white; border-color:transparent; flex:1 }
-p { min-height:19px; margin:8px 0 12px; color:#6b6081; overflow-wrap:anywhere }
-button:disabled { opacity:.5; cursor:default }
-body { width:440px; padding:15px; max-height:590px; overflow:auto }
-header { margin-bottom:6px }
-#site { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; max-width:110px }
-#title { font-weight:650; font-size:15px }
-section { margin:7px 0 }
-section button, #scroll, #recent button { padding:5px 8px; font-size:12px; white-space:nowrap }
-#recent button { margin:4px 5px 0 0; color:#755acc }
-#mode { margin-right:auto }
-#body { height:168px; margin:0 }
-#rules { height:62px }
-summary { cursor:pointer; font-weight:600; padding:4px 0 }
-details label { margin:4px 0 }
-input[type=checkbox] { width:auto; accent-color:#6345bb }
-#target { margin-left:12px }
-footer { position:sticky; bottom:0; background:inherit; padding:6px 0 }
-#status { margin:3px 0 }
-@media(prefers-color-scheme:dark) {
- body { color-scheme:dark; background:#19191e; color:#efedf5 }
- header,strong,label,p,#recent button { color:#ccc1f2 }
- input,textarea,button,select { background:#26262f; border-color:#41414d }
-}
+* {box-sizing:border-box}
+:root {--bg:#faf9fd;--paper:#fff;--ink:#262334;--muted:#6b657d;--line:#e5e0ed;--accent:#6e3cc9;--tint:#efe7ff;--purple:#6632c7}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#19171f;--paper:#24222d;--ink:#f0edf6;--muted:#bdb6d2;--line:#413c50;--accent:#c6aaff;--tint:#352845;--purple:#7642d0}}
+body{margin:0;padding:14px 16px 6px;width:438px;background:var(--bg);color:var(--ink);font:13px/1.5 system-ui}
+header,section,footer{display:flex;gap:7px;align-items:center}
+header{padding-bottom:12px}
+strong{font-size:19px;letter-spacing:1px}
+#site,#recent button{background:var(--tint);color:var(--accent);padding:3px 8px;border-radius:8px;font-size:11px;border:none}
+#retry{margin-left:auto}
+button,select,input,textarea{min-width:0;font:inherit;border:1px solid var(--line);background:var(--paper);color:var(--ink);padding:7px 9px;border-radius:9px;outline-color:var(--accent)}
+button,select,summary{cursor:pointer}
+button{white-space:nowrap;font-weight:500}
+button:disabled{opacity:.5;cursor:default}
+button:hover{color:var(--accent);border-color:var(--accent)}
+input,textarea{width:100%}
+input[type=checkbox]{width:auto;accent-color:var(--purple)}
+#title{font-size:16px;font-weight:650;letter-spacing:.1px;padding:9px 11px}
+section{margin:8px 0}
+#profiles{width:42%;flex-shrink:0}
+#reading{min-width:94px}
+header button,.toolbar button,.toolbar select{font-size:12px;padding:6px 8px}
+#mode{margin-right:auto}
+#body{height:176px;display:block;resize:vertical;padding:12px;font:13px/1.7 ui-monospace,monospace}
+#recent button{margin-right:5px;max-width:110px;overflow:hidden;text-overflow:ellipsis}
+label{display:block;color:var(--muted);flex:1;min-width:0}
+label input:not([type=checkbox]),label select{margin-top:5px;width:100%}
+summary{padding:9px 0 4px;color:var(--muted)}
+p,small,footer span{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+p{margin:4px 0}
+footer{position:sticky;bottom:0;background:var(--bg);padding:8px 0;border-top:1px solid var(--line)}
+footer button{padding:9px 14px}
+#save{background:var(--purple);color:white;border-color:transparent;flex:1;font-weight:600}
+#save:hover{filter:brightness(1.1)}
+#marks{max-height:90px;overflow:auto}
+#marks button{display:block;text-overflow:ellipsis;overflow:hidden;width:100%;text-align:left;margin:0 0 4px}
+.settings{width:min(100%,680px);margin:auto;padding:28px 18px 18px;font-size:14px}
+.settings main{padding:4px 24px 22px;border-radius:16px;border:1px solid var(--line);background:var(--paper)}
+.settings h2{font-size:17px;margin:24px 0 14px;color:var(--accent)}
+.settings label,.settings section{margin:12px 0}
+.settings section label{margin:0}
+.settings textarea{margin-top:5px;min-height:78px}
+.settings footer{padding:14px 0;gap:16px}
+.settings #save{margin-left:auto;flex:0 0 150px}
+.settings #profiles{flex:1}
+.settings #sites button{margin:6px}
